@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animation Project Uploader</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .badge {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1040px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input, textarea, pre {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    pre {
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .field { margin-bottom: 16px; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+    button:active { transform: scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-success { background: var(--success); color: #052e16; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .status {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.ok { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--success); color: #bbf7d0; }
+    .status.err { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fecaca; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+
+    .submissions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      display: block;
+    }
+    .item-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .item-title { font-size: 1.05rem; font-weight: 700; margin: 0; }
+    .meta { font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
+    .desc { font-size: 0.9rem; margin: 4px 0 8px; white-space: pre-wrap; }
+    .item-actions { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 18px 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    footer a:hover { text-decoration: underline; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Animation Project Uploader</h1>
+    <span id="connBadge" class="badge">Supabase: Checking...</span>
+  </header>
+
+  <main>
+    <!-- STUDENT UPLOAD VIEW -->
+    <section id="studentView" class="card">
+      <h2 style="margin-top:0;">Submit Your MP4 Animation</h2>
+      <p style="color:var(--muted); margin-top:-6px;">Fill in your details and upload your <strong>.mp4</strong> project.</p>
+
+      <form id="uploadForm">
+        <div class="grid-2">
+          <div class="field">
+            <label for="studentName">Your Name *</label>
+            <input id="studentName" type="text" required placeholder="e.g., Kasun Perera" />
+          </div>
+          <div class="field">
+            <label for="admissionNo">Admission Number *</label>
+            <input id="admissionNo" type="text" required placeholder="e.g., ADM-2026-042" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="animTitle">Title of the Animation *</label>
+          <input id="animTitle" type="text" required placeholder="e.g., Solar System 3D Loop" />
+        </div>
+
+        <div class="field">
+          <label for="animDesc">Description *</label>
+          <textarea id="animDesc" required placeholder="Describe your animation, tools used, concept..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="mp4File">Animation File (.mp4 only) *</label>
+          <input id="mp4File" type="file" accept="video/mp4,.mp4" required />
+        </div>
+
+        <button id="uploadBtn" class="btn-primary" type="submit">Upload Animation</button>
+        <div id="uploadStatus" class="status"></div>
+      </form>
+    </section>
+
+    <!-- ADMIN PORTAL VIEW -->
+    <section id="adminView" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <h2 style="margin:0;">Admin Portal</h2>
+            <p style="color:var(--muted); margin:4px 0 0;">Review, download (MP4 + details TXT), delete animations, and configure Supabase.</p>
+          </div>
+          <div class="row">
+            <button id="refreshBtn" class="btn-secondary" type="button">Refresh List</button>
+            <button id="exitAdminBtn" class="btn-secondary" type="button">Back to Uploader</button>
+          </div>
+        </div>
+
+        <div class="tabs" style="margin-top:18px; margin-bottom:0;">
+          <button class="btn-secondary tab active" data-tab="submissionsTab" type="button">Animations</button>
+          <button class="btn-secondary tab" data-tab="setupTab" type="button">Supabase Setup</button>
+        </div>
+      </div>
+
+      <!-- Animations Tab -->
+      <div id="submissionsTab" class="card">
+        <div id="adminStatus" class="status" style="margin-top:0; margin-bottom:14px;"></div>
+        <div id="submissionsList" class="submissions-grid"></div>
+      </div>
+
+      <!-- Supabase Setup Tab -->
+      <div id="setupTab" class="card hidden">
+        <h3 style="margin-top:0;">1. Connect Supabase Project</h3>
+        <p style="color:var(--muted); font-size:0.92rem;">
+          Values entered here are saved in your browser (<code>localStorage</code>) for quick setup. For permanent GitHub Pages hosting, you can also paste them into <code>DEFAULT_SUPABASE</code> inside <code>index.html</code>.
+        </p>
+        <div class="grid-2">
+          <div class="field">
+            <label for="sbUrl">Supabase Project URL</label>
+            <input id="sbUrl" type="url" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div class="field">
+            <label for="sbKey">Supabase Anon / Publishable Key</label>
+            <input id="sbKey" type="text" placeholder="eyJhbGciOi..." />
+          </div>
+        </div>
+        <div class="row">
+          <button id="saveConfigBtn" class="btn-success" type="button">Save & Connect</button>
+          <button id="resetConfigBtn" class="btn-secondary" type="button">Reset Config</button>
+        </div>
+        <div id="configStatus" class="status"></div>
+
+        <h3 style="margin-top:26px;">2. Create Storage Bucket</h3>
+        <p style="color:var(--muted); font-size:0.92rem;">
+          In Supabase Dashboard → <strong>Storage</strong> → <strong>New bucket</strong>:
+          Name it <code>animations</code> and toggle <strong>Public bucket</strong> ON (or use the SQL below).
+        </p>
+
+        <h3>3. Run This SQL in Supabase SQL Editor</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <button id="copySqlBtn" class="btn-secondary" type="button">Copy SQL</button>
+        </div>
+        <pre id="sqlBox">-- 1. Create table for animation submissions
+create table if not exists public.animation_projects (
+  id uuid primary key default gen_random_uuid(),
+  student_name text not null,
+  admission_no text not null,
+  title text not null,
+  description text not null,
+  file_path text not null,
+  video_url text not null,
+  created_at timestamptz not null default now()
+);
+
+-- 2. Create public storage bucket for MP4 files
+insert into storage.buckets (id, name, public)
+values ('animations', 'animations', true)
+on conflict (id) do nothing;
+
+-- 3. Enable Row Level Security
+alter table public.animation_projects enable row level security;
+
+-- 4. Table policies (open for simple static GitHub Pages demo)
+drop policy if exists "Public read projects" on public.animation_projects;
+create policy "Public read projects"
+  on public.animation_projects for select
+  using (true);
+
+drop policy if exists "Public insert projects" on public.animation_projects;
+create policy "Public insert projects"
+  on public.animation_projects for insert
+  with check (true);
+
+drop policy if exists "Public delete projects" on public.animation_projects;
+create policy "Public delete projects"
+  on public.animation_projects for delete
+  using (true);
+
+-- 5. Storage policies for 'animations' bucket
+drop policy if exists "Public read animation files" on storage.objects;
+create policy "Public read animation files"
+  on storage.objects for select
+  using (bucket_id = 'animations');
+
+drop policy if exists "Public upload animation files" on storage.objects;
+create policy "Public upload animation files"
+  on storage.objects for insert
+  with check (bucket_id = 'animations');
+
+drop policy if exists "Public delete animation files" on storage.objects;
+create policy "Public delete animation files"
+  on storage.objects for delete
+  using (bucket_id = 'animations');</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Animation Project Uploader • <a id="adminLink">Admin</a>
+  </footer>
+
+  <!-- Admin Password Modal -->
+  <div id="adminModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h3 id="modalTitle" style="margin-top:0;">Admin Login</h3>
+      <form id="adminLoginForm">
+        <div class="field">
+          <label for="adminPass">Enter Admin Password</label>
+          <input id="adminPass" type="password" required autocomplete="off" placeholder="Password" />
+        </div>
+        <div class="row">
+          <button class="btn-primary" type="submit">Unlock</button>
+          <button id="cancelModalBtn" class="btn-secondary" type="button">Cancel</button>
+        </div>
+        <div id="modalStatus" class="status"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PASSWORD = "2013";
+    const BUCKET_NAME = "animations";
+    const TABLE_NAME = "animation_projects";
+
+    // Optional: hardcode your Supabase details here before hosting on GitHub Pages
+    const DEFAULT_SUPABASE = {
+      url: "",
+      anonKey: ""
+    };
+
+    const STORAGE_KEYS = {
+      url: "anim_sb_url",
+      key: "anim_sb_key",
+      adminAuthed: "anim_admin_authed"
+    };
+
+    let sbClient = null;
+
+    function getConfig() {
+      return {
+        url: (localStorage.getItem(STORAGE_KEYS.url) || DEFAULT_SUPABASE.url || "").trim(),
+        anonKey: (localStorage.getItem(STORAGE_KEYS.key) || DEFAULT_SUPABASE.anonKey || "").trim()
+      };
+    }
+
+    function initSupabase() {
+      const { url, anonKey } = getConfig();
+      const badge = document.getElementById("connBadge");
+      if (!url || !anonKey || !window.supabase) {
+        sbClient = null;
+        badge.textContent = "Supabase: Not Configured";
+        badge.style.color = "#fca5a5";
+        return false;
+      }
+      sbClient = window.supabase.createClient(url, anonKey);
+      badge.textContent = "Supabase: Connected";
+      badge.style.color = "#86efac";
+      return true;
+    }
+
+    function showStatus(el, msg, isError = false) {
+      el.textContent = msg;
+      el.className = `status show ${isError ? "err" : "ok"}`;
+    }
+
+    function clearStatus(el) {
+      el.textContent = "";
+      el.className = "status";
+    }
+
+    function sanitizeFilename(name) {
+      return name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    }
+
+    // Student Upload
+    const uploadForm = document.getElementById("uploadForm");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const uploadStatus = document.getElementById("uploadStatus");
+
+    uploadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearStatus(uploadStatus);
+
+      if (!initSupabase()) {
+        showStatus(uploadStatus, "Supabase is not configured yet. Open Admin (password: 2013) → Supabase Setup.", true);
+        return;
+      }
+
+      const fileInput = document.getElementById("mp4File");
+      const file = fileInput.files[0];
+      if (!file) {
+        showStatus(uploadStatus, "Please select an MP4 file.", true);
+        return;
+      }
+      const isMp4 = file.type === "video/mp4" || file.name.toLowerCase().endsWith(".mp4");
+      if (!isMp4) {
+        showStatus(uploadStatus, "Only .mp4 video files are allowed.", true);
+        return;
+      }
+
+      const studentName = document.getElementById("studentName").value.trim();
+      const admissionNo = document.getElementById("admissionNo").value.trim();
+      const title = document.getElementById("animTitle").value.trim();
+      const description = document.getElementById("animDesc").value.trim();
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = "Uploading...";
+
+      try {
+        const filePath = `${Date.now()}_${sanitizeFilename(admissionNo)}_${sanitizeFilename(file.name)}`;
+
+        const { error: uploadError } = await sbClient.storage
+          .from(BUCKET_NAME)
+          .upload(filePath, file, { contentType: "video/mp4", upsert: false });
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = sbClient.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+        const videoUrl = urlData.publicUrl;
+
+        const { error: dbError } = await sbClient.from(TABLE_NAME).insert([{
+          student_name: studentName,
+          admission_no: admissionNo,
+          title,
+          description,
+          file_path: filePath,
+          video_url: videoUrl
+        }]);
+
+        if (dbError) throw dbError;
+
+        uploadForm.reset();
+        showStatus(uploadStatus, "Animation uploaded successfully!");
+      } catch (err) {
+        showStatus(uploadStatus, `Upload failed: ${err.message || err}`, true);
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "Upload Animation";
+      }
+    });
+
+    // Admin Modal & Navigation
+    const adminLink = document.getElementById("adminLink");
+    const adminModal = document.getElementById("adminModal");
+    const adminLoginForm = document.getElementById("adminLoginForm");
+    const cancelModalBtn = document.getElementById("cancelModalBtn");
+    const modalStatus = document.getElementById("modalStatus");
+    const studentView = document.getElementById("studentView");
+    const adminView = document.getElementById("adminView");
+
+    function openAdminPortal() {
+      studentView.classList.add("hidden");
+      adminView.classList.remove("hidden");
+      loadConfigInputs();
+      loadSubmissions();
+    }
+
+    adminLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (sessionStorage.getItem(STORAGE_KEYS.adminAuthed) === "1") {
+        openAdminPortal();
+        return;
+      }
+      clearStatus(modalStatus);
+      document.getElementById("adminPass").value = "";
+      adminModal.classList.add("open");
+      document.getElementById("adminPass").focus();
+    });
+
+    cancelModalBtn.addEventListener("click", () => adminModal.classList.remove("open"));
+
+    adminLoginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pass = document.getElementById("adminPass").value;
+      if (pass === ADMIN_PASSWORD) {
+        sessionStorage.setItem(STORAGE_KEYS.adminAuthed, "1");
+        adminModal.classList.remove("open");
+        openAdminPortal();
+      } else {
+        showStatus(modalStatus, "Incorrect password.", true);
+      }
+    });
+
+    document.getElementById("exitAdminBtn").addEventListener("click", () => {
+      adminView.classList.add("hidden");
+      studentView.classList.remove("hidden");
+    });
+
+    // Admin Tabs
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.getElementById("submissionsTab").classList.toggle("hidden", target !== "submissionsTab");
+        document.getElementById("setupTab").classList.toggle("hidden", target !== "setupTab");
+      });
+    });
+
+    // Config Inputs
+    function loadConfigInputs() {
+      const cfg = getConfig();
+      document.getElementById("sbUrl").value = cfg.url;
+      document.getElementById("sbKey").value = cfg.anonKey;
+    }
+
+    document.getElementById("saveConfigBtn").addEventListener("click", () => {
+      const url = document.getElementById("sbUrl").value.trim();
+      const key = document.getElementById("sbKey").value.trim();
+      localStorage.setItem(STORAGE_KEYS.url, url);
+      localStorage.setItem(STORAGE_KEYS.key, key);
+      const ok = initSupabase();
+      showStatus(
+        document.getElementById("configStatus"),
+        ok ? "Supabase settings saved and connected." : "Please enter both URL and Key.",
+        !ok
+      );
+      if (ok) loadSubmissions();
+    });
+
+    document.getElementById("resetConfigBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEYS.url);
+      localStorage.removeItem(STORAGE_KEYS.key);
+      loadConfigInputs();
+      initSupabase();
+      showStatus(document.getElementById("configStatus"), "Local config cleared.");
+    });
+
+    document.getElementById("copySqlBtn").addEventListener("click", async () => {
+      const sql = document.getElementById("sqlBox").textContent;
+      await navigator.clipboard.writeText(sql);
+      showStatus(document.getElementById("configStatus"), "SQL copied to clipboard.");
+    });
+
+    // Submissions List
+    const submissionsList = document.getElementById("submissionsList");
+    const adminStatus = document.getElementById("adminStatus");
+
+    async function loadSubmissions() {
+      clearStatus(adminStatus);
+      if (!initSupabase()) {
+        submissionsList.innerHTML = `<p style="color:var(--muted);">Configure Supabase in the <strong>Supabase Setup</strong> tab to view animations.</p>`;
+        return;
+      }
+      submissionsList.innerHTML = `<p style="color:var(--muted);">Loading animations...</p>`;
+
+      const { data, error } = await sbClient
+        .from(TABLE_NAME)
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        showStatus(adminStatus, `Failed to load submissions: ${error.message}`, true);
+        submissionsList.innerHTML = "";
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        submissionsList.innerHTML = `<p style="color:var(--muted);">No animations uploaded yet.</p>`;
+        return;
+      }
+
+      submissionsList.innerHTML = "";
+      data.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "item";
+
+        const video = document.createElement("video");
+        video.src = item.video_url;
+        video.controls = true;
+        video.preload = "metadata";
+
+        const body = document.createElement("div");
+        body.className = "item-body";
+
+        const title = document.createElement("h3");
+        title.className = "item-title";
+        title.textContent = item.title;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.innerHTML = `
+          <strong>Name:</strong> ${escapeHtml(item.student_name)}<br/>
+          <strong>Admission No:</strong> ${escapeHtml(item.admission_no)}<br/>
+          <strong>Uploaded:</strong> ${new Date(item.created_at).toLocaleString()}
+        `;
+
+        const desc = document.createElement("div");
+        desc.className = "desc";
+        desc.textContent = item.description;
+
+        const actions = document.createElement("div");
+        actions.className = "item-actions";
+
+        const dlBtn = document.createElement("button");
+        dlBtn.className = "btn-primary";
+        dlBtn.type = "button";
+        dlBtn.textContent = "Download (MP4 + TXT)";
+        dlBtn.addEventListener("click", () => downloadPackage(item, dlBtn));
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn-danger";
+        delBtn.type = "button";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteSubmission(item, delBtn));
+
+        actions.append(dlBtn, delBtn);
+        body.append(title, meta, desc, actions);
+        card.append(video, body);
+        submissionsList.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    async function downloadPackage(item, btn) {
+      btn.disabled = true;
+      btn.textContent = "Downloading...";
+      try {
+        const baseName = sanitizeFilename(`${item.admission_no}_${item.title}`) || "animation";
+
+        // 1. Download MP4 via Supabase Storage (or fallback fetch)
+        let mp4Blob;
+        const { data: storageBlob, error } = await sbClient.storage
+          .from(BUCKET_NAME)
+          .download(item.file_path);
+
+        if (!error && storageBlob) {
+          mp4Blob = storageBlob;
+        } else {
+          const res = await fetch(item.video_url);
+          if (!res.ok) throw new Error("Could not fetch MP4 file.");
+          mp4Blob = await res.blob();
+        }
+        triggerBlobDownload(mp4Blob, `${baseName}.mp4`);
+
+        // 2. Download TXT details file
+        const detailsText = [
+          "ANIMATION PROJECT DETAILS",
+          "=========================",
+          `Title: ${item.title}`,
+          `Student Name: ${item.student_name}`,
+          `Admission Number: ${item.admission_no}`,
+          `Uploaded At: ${new Date(item.created_at).toLocaleString()}`,
+          `Storage Path: ${item.file_path}`,
+          "",
+          "Description:",
+          item.description
+        ].join("\n");
+
+        const txtBlob = new Blob([detailsText], { type: "text/plain;charset=utf-8" });
+        triggerBlobDownload(txtBlob, `${baseName}_details.txt`);
+
+        showStatus(adminStatus, `Downloaded ${baseName}.mp4 and ${baseName}_details.txt.`);
+      } catch (err) {
+        showStatus(adminStatus, `Download error: ${err.message || err}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Download (MP4 + TXT)";
+      }
+    }
+
+    async function deleteSubmission(item, btn) {
+      if (!confirm(`Delete "${item.title}" by ${item.student_name}? This removes the video and database record.`)) {
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Deleting...";
+      try {
+        if (item.file_path) {
+          const { error: storageErr } = await sbClient.storage
+            .from(BUCKET_NAME)
+            .remove([item.file_path]);
+          if (storageErr) throw storageErr;
+        }
+
+        const { error: dbErr } = await sbClient
+          .from(TABLE_NAME)
+          .delete()
+          .eq("id", item.id);
+        if (dbErr) throw dbErr;
+
+        showStatus(adminStatus, `Deleted "${item.title}".`);
+        await loadSubmissions();
+      } catch (err) {
+        showStatus(adminStatus, `Delete failed: ${err.message || err}`, true);
+        btn.disabled = false;
+        btn.textContent = "Delete";
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadSubmissions);
+
+    // Initialize on load
+    initSupabase();
+  </script>
+</body>
+</html>
