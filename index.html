@@ -260,7 +260,7 @@
       <div id="setupTab" class="card hidden">
         <h3 style="margin-top:0;">1. Connect Supabase Project</h3>
         <p style="color:var(--muted); font-size:0.92rem;">
-          Values entered here are saved in your browser (<code>localStorage</code>) for quick setup. For permanent GitHub Pages hosting, you can also paste them into <code>DEFAULT_SUPABASE</code> inside <code>index.html</code>.
+          Your embedded Supabase URL and publishable key are active by default. Any override saved here is stored in <code>localStorage</code>.
         </p>
         <div class="grid-2">
           <div class="field">
@@ -268,13 +268,13 @@
             <input id="sbUrl" type="url" placeholder="https://xxxx.supabase.co" />
           </div>
           <div class="field">
-            <label for="sbKey">Supabase Anon / Publishable Key</label>
-            <input id="sbKey" type="text" placeholder="eyJhbGciOi..." />
+            <label for="sbKey">Supabase Publishable / Anon Key</label>
+            <input id="sbKey" type="text" placeholder="sb_publishable_..." />
           </div>
         </div>
         <div class="row">
           <button id="saveConfigBtn" class="btn-success" type="button">Save & Connect</button>
-          <button id="resetConfigBtn" class="btn-secondary" type="button">Reset Config</button>
+          <button id="resetConfigBtn" class="btn-secondary" type="button">Restore Embedded Default</button>
         </div>
         <div id="configStatus" class="status"></div>
 
@@ -370,10 +370,10 @@ create policy "Public delete animation files"
     const BUCKET_NAME = "animations";
     const TABLE_NAME = "animation_projects";
 
-    // Optional: hardcode your Supabase details here before hosting on GitHub Pages
+    // Embedded Supabase credentials for GitHub Pages
     const DEFAULT_SUPABASE = {
-      url: "",
-      anonKey: ""
+      url: "https://psbgjdmwosxqgxxziscj.supabase.co",
+      anonKey: "sb_publishable_AacPKC1Zk603oPK3K7XOYw_16bRKURH"
     };
 
     const STORAGE_KEYS = {
@@ -570,8 +570,9 @@ create policy "Public delete animation files"
       localStorage.removeItem(STORAGE_KEYS.url);
       localStorage.removeItem(STORAGE_KEYS.key);
       loadConfigInputs();
-      initSupabase();
-      showStatus(document.getElementById("configStatus"), "Local config cleared.");
+      const ok = initSupabase();
+      showStatus(document.getElementById("configStatus"), ok ? "Restored embedded Supabase credentials." : "Failed to reconnect.", !ok);
+      if (ok) loadSubmissions();
     });
 
     document.getElementById("copySqlBtn").addEventListener("click", async () => {
@@ -684,7 +685,6 @@ create policy "Public delete animation files"
       try {
         const baseName = sanitizeFilename(`${item.admission_no}_${item.title}`) || "animation";
 
-        // 1. Download MP4 via Supabase Storage (or fallback fetch)
         let mp4Blob;
         const { data: storageBlob, error } = await sbClient.storage
           .from(BUCKET_NAME)
@@ -699,7 +699,6 @@ create policy "Public delete animation files"
         }
         triggerBlobDownload(mp4Blob, `${baseName}.mp4`);
 
-        // 2. Download TXT details file
         const detailsText = [
           "ANIMATION PROJECT DETAILS",
           "=========================",
